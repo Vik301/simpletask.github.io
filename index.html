@@ -1,1 +1,166 @@
+import { useState, useCallback } from "react";
+
+export default function DragDropScheduler() {
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [caption, setCaption] = useState("");
+  const [platform, setPlatform] = useState("instagram");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [dragActive, setDragActive] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const onFileChange = (f) => {
+    if (!f) return;
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+  };
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+
+    const droppedFile = e.dataTransfer.files?.[0];
+    onFileChange(droppedFile);
+  }, []);
+
+  const handleDrag = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage("");
+
+    if (!file || !caption || !scheduledAt) {
+      setMessage("Please fill all fields");
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append("image", file);
+    fd.append("caption", caption);
+    fd.append("platform", platform);
+    fd.append("scheduledAt", scheduledAt);
+
+    const res = await fetch("/api/schedule", {
+      method: "POST",
+      body: fd,
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) setMessage(data.error || "Upload failed");
+    else {
+      setMessage("Post scheduled successfully ✅");
+      setFile(null);
+      setPreview(null);
+      setCaption("");
+      setScheduledAt("");
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white shadow-xl rounded-2xl p-6 w-full max-w-xl space-y-5"
+      >
+        <h1 className="text-2xl font-bold">Schedule social media photo</h1>
+
+        {/* Drag & Drop Area */}
+        <div
+          onDragEnter={handleDrag}
+          onDragOver={handleDrag}
+          onDragLeave={handleDrag}
+          onDrop={handleDrop}
+          className={`border-2 border-dashed rounded-xl p-6 text-center transition ${
+            dragActive ? "border-blue-500 bg-blue-50" : "border-gray-300"
+          }`}
+        >
+          {preview ? (
+            <img
+              src={preview}
+              alt="Preview"
+              className="mx-auto max-h-60 rounded-lg"
+            />
+          ) : (
+            <p className="text-gray-500">
+              Drag & drop photo here or click to upload
+            </p>
+          )}
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => onFileChange(e.target.files[0])}
+            className="hidden"
+            id="fileUpload"
+          />
+
+          <label
+            htmlFor="fileUpload"
+            className="inline-block mt-4 px-4 py-2 bg-black text-white rounded-lg cursor-pointer"
+          >
+            Select file
+          </label>
+        </div>
+
+        {/* Caption */}
+        <div>
+          <label className="font-medium">Caption</label>
+          <textarea
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            className="w-full border rounded-lg p-2 mt-1"
+            rows={3}
+          />
+        </div>
+
+        {/* Platform */}
+        <div>
+          <label className="font-medium">Platform</label>
+          <select
+            value={platform}
+            onChange={(e) => setPlatform(e.target.value)}
+            className="w-full border rounded-lg p-2 mt-1"
+          >
+            <option value="instagram">Instagram</option>
+            <option value="facebook">Facebook</option>
+            <option value="linkedin">LinkedIn</option>
+          </select>
+        </div>
+
+        {/* Schedule Time */}
+        <div>
+          <label className="font-medium">Schedule date & time</label>
+          <input
+            type="datetime-local"
+            value={scheduledAt}
+            onChange={(e) => setScheduledAt(e.target.value)}
+            className="w-full border rounded-lg p-2 mt-1"
+          />
+        </div>
+
+        <button
+          type="submit"
+          className="w-full bg-blue-600 text-white py-2 rounded-xl font-semibold hover:bg-blue-700 transition"
+        >
+          Schedule post
+        </button>
+
+        {message && (
+          <p className="text-center text-sm text-gray-600">{message}</p>
+        )}
+      </form>
+    </main>
+  );
+}
 
